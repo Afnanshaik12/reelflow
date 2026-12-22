@@ -3,12 +3,16 @@ export interface VideoItem {
   id: string;
   /** Android SAF content:// URI or local file:// URI */
   uri: string;
-  /** Raw decoded filename (e.g. "reel_001.mp4") */
+  /** Real display name from SAF COLUMN_DISPLAY_NAME or decoded URI */
   name: string;
   /** Friendly cleaned title without extension */
   displayName: string;
-  /** Lowercase extension including dot (e.g. ".mp4") */
+  /** Lowercase extension including dot (e.g. ".mp4") or empty when detected via MIME only */
   extension: string;
+  /** MIME type reported by Android ContentProvider when available */
+  mimeType?: string | null;
+  /** File size in bytes when reported by Android ContentProvider */
+  size?: number | null;
 }
 
 export interface FolderPreferences {
@@ -21,6 +25,25 @@ export interface FolderPreferences {
   muted: boolean;
 }
 
+export interface ScanDiagnostics {
+  folderUri: string;
+  folderName: string;
+  usedNativeSaf: boolean;
+  isTreeUri: boolean;
+  hasReadPermission: boolean;
+  directoriesVisited: number;
+  documentsDiscovered: number;
+  validVideos: number;
+  matchedByMime: number;
+  matchedByExtension: number;
+  skippedCount: number;
+  queryErrors: number;
+  truncated: boolean;
+  rejectionReasons: Record<string, number>;
+  sampleRejected: string[];
+  scannedAt: number;
+}
+
 export interface FolderScanResult {
   folderUri: string;
   folderName: string;
@@ -29,6 +52,7 @@ export interface FolderScanResult {
   totalEntries: number;
   skippedCount: number;
   truncated: boolean;
+  diagnostics: ScanDiagnostics;
 }
 
 export type FolderErrorCode =

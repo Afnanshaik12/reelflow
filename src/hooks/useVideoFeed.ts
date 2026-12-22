@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FolderAccessError,
   type FolderErrorCode,
+  type ScanDiagnostics,
   type VideoItem,
 } from '../types/video';
 import { StorageService } from '../services/StorageService';
@@ -21,6 +22,7 @@ export interface VideoFeedState {
   isScanning: boolean;
   isPickingFolder: boolean;
   truncated: boolean;
+  diagnostics: ScanDiagnostics | null;
   error: string | null;
   errorCode: FolderErrorCode | null;
   pickFolder: () => Promise<{ ok: boolean; count: number }>;
@@ -43,6 +45,7 @@ export function useVideoFeed(): VideoFeedState {
   const [shuffled, setShuffled] = useState(false);
   const [muted, setMuted] = useState(false);
   const [truncated, setTruncated] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<ScanDiagnostics | null>(null);
 
   const [isHydrating, setIsHydrating] = useState(true);
   const [isScanning, setIsScanning] = useState(false);
@@ -53,10 +56,14 @@ export function useVideoFeed(): VideoFeedState {
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeIndexRef = useRef(0);
   const shuffledRef = useRef(false);
+  const orderedVideosRef = useRef<VideoItem[]>([]);
+  const shuffledOrderRef = useRef<VideoItem[]>([]);
   const scanGenerationRef = useRef(0);
 
   shuffledRef.current = shuffled;
   activeIndexRef.current = activeIndex;
+  orderedVideosRef.current = orderedVideos;
+  shuffledOrderRef.current = shuffledOrder;
 
   const videos = useMemo(
     () => (shuffled ? shuffledOrder : orderedVideos),
@@ -113,7 +120,9 @@ export function useVideoFeed(): VideoFeedState {
           return { ok: false, count: 0 };
         }
 
-        const currentList = shuffledRef.current ? shuffledOrder : orderedVideos;
+        const currentList = shuffledRef.current
+          ? shuffledOrderRef.current
+          : orderedVideosRef.current;
         const keepId = options.preserveCurrent
           ? currentList[activeIndexRef.current]?.id
           : undefined;
@@ -122,6 +131,7 @@ export function useVideoFeed(): VideoFeedState {
         setFolderName(result.folderName);
         setLastScannedAt(result.scannedAt);
         setTruncated(result.truncated);
+        setDiagnostics(result.diagnostics);
         applyScannedVideos(
           result.videos,
           shuffledRef.current,
@@ -156,7 +166,7 @@ export function useVideoFeed(): VideoFeedState {
         }
       }
     },
-    [applyScannedVideos, orderedVideos, shuffledOrder]
+    [applyScannedVideos]
   );
 
   // Hydrate persisted folder & preferences once on mount
@@ -293,6 +303,7 @@ export function useVideoFeed(): VideoFeedState {
     setFolderName(null);
     setLastScannedAt(null);
     setTruncated(false);
+    setDiagnostics(null);
     setActiveIndexState(0);
     activeIndexRef.current = 0;
     setError(null);
@@ -318,6 +329,7 @@ export function useVideoFeed(): VideoFeedState {
     isScanning,
     isPickingFolder,
     truncated,
+    diagnostics,
     error,
     errorCode,
     pickFolder,

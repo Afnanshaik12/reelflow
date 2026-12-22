@@ -127,7 +127,7 @@ function ActiveVideoSurface({
     }
   }, [player, isActive, isScreenFocused, isAppActive, userPaused]);
 
-  useEventListener(player, 'statusChange', ({ status }) => {
+  useEventListener(player, 'statusChange', ({ status, error }) => {
     if (status === 'readyToPlay') {
       setIsBuffering(false);
       setHasError(false);
@@ -142,6 +142,11 @@ function ActiveVideoSurface({
     } else if (status === 'loading') {
       setIsBuffering(true);
     } else if (status === 'error') {
+      console.warn('[ReelFlowPlayer] Playback error', {
+        uri,
+        displayName,
+        error: error?.message ?? String(error ?? 'Unknown playback error'),
+      });
       setIsBuffering(false);
       setHasError(true);
     }

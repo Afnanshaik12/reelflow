@@ -9,7 +9,31 @@ export const SUPPORTED_VIDEO_EXTENSIONS = new Set([
   '.avi',
   '.ts',
   '.mts',
+  '.m2ts',
+  '.wmv',
+  '.flv',
+  '.mpeg',
+  '.mpg',
+  '.ogv',
 ]);
+
+const DIRECTORY_MIME_TYPE = 'vnd.android.document/directory';
+
+export interface VideoCandidateInput {
+  name?: string | null;
+  uri: string;
+  mimeType?: string | null;
+  size?: number | null;
+}
+
+export interface VideoClassificationResult {
+  accepted: boolean;
+  detectedBy?: 'mime' | 'extension' | 'both';
+  reason?: string;
+  resolvedName: string;
+  extension: string;
+  normalizedMime: string | null;
+}
 
 /**
  * Safely decodes URI components without throwing on malformed percent sequences.
@@ -48,9 +72,13 @@ export function extractFolderName(uri: string): string {
   const trimmed = withoutQuery.replace(/\/+$/, '');
   const decoded = safeDecodeUri(trimmed);
 
-  // Handle "/document/..." suffix if present
-  const treePart = decoded.includes('/document/') ? decoded.split('/document/')[0] : decoded;
-  const afterColon = treePart.includes(':') ? treePart.slice(treePart.lastIndexOf(':') + 1) : treePart;
+  // Prefer the specific document segment when present (selected subfolder)
+  const targetPart = decoded.includes('/document/')
+    ? decoded.split('/document/')[1] ?? decoded
+    : decoded;
+  const afterColon = targetPart.includes(':')
+    ? targetPart.slice(targetPart.lastIndexOf(':') + 1)
+    : targetPart;
   const segments = afterColon.split('/').filter(Boolean);
   const name = segments[segments.length - 1];
 
@@ -61,11 +89,31 @@ export function extractFolderName(uri: string): string {
 }
 
 export function getFileExtension(fileName: string): string {
-  const dotIndex = fileName.lastIndexOf('.');
-  if (dotIndex <= 0 || dotIndex === fileName.length - 1) {
+  const cleaned = fileName.trim();
+  const dotIndex = cleaned.lastIndexOf('.');
+  if (dotIndex <= 0 || dotIndex === cleaned.length - 1) {
     return '';
   }
-  return fileName.slice(dotIndex).toLowerCase();
+  return cleaned.slice(dotIndex).toLowerCase();
+}
+
+export function normalizeMimeType(mimeType?: string | null): string | null {
+  if (!mimeType) return null;
+  const cleaned = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+export function isVideoMimeType(mimeType?: string | null): boolean {
+  const normalized = normalizeMimeType(mimeType);
+  if (!normalized) return false;
+  if (normalized === DIRECTORY_MIME_TYPE) return false;
+  if (normalized.startsWith('video/')) return true;
+  // Some OEM providers report MP4/MKV containers under application/*
+  return (
+    normalized === 'application/mp4' ||
+    normalized === 'application/x-matroska' ||
+    normalized === 'application/x-mpegurl'
+  );
 }
 
 export function isSupportedVideoFile(fileName: string): boolean {
@@ -73,6 +121,93 @@ export function isSupportedVideoFile(fileName: string): boolean {
     return false;
   }
   return SUPPORTED_VIDEO_EXTENSIONS.has(getFileExtension(fileName));
+}
+
+/**
+ * Classifies a SAF or local file entry using BOTH MIME type and filename/URI extension.
+ * Returns structured match metadata or the exact rejection reason for diagnostics.
+ */
+export function classifyVideoCandidate(input: VideoCandidateInput): VideoClassificationResult {
+  const uriName = extractFileName(input.uri);
+  const resolvedName = (input.name && input.name.trim()) ? input.name.trim() : uriName;
+  const normalizedMime = normalizeMimeType(input.mimeType);
+
+  const nameExt = getFileExtension(resolvedName);
+  const uriExt = getFileExtension(uriName);
+  const extension = SUPPORTED_VIDEO_EXTENSIONS.has(nameExt) ? nameExt : nameExt || uriExt;
+
+  if (normalizedMime === DIRECTORY_MIME_TYPE) {
+    return {
+      accepted: false,
+      reason: 'is_directory',
+      resolvedName,
+      extension,
+      normalizedMime,
+    };
+  }
+
+  if (resolvedName.startsWith('.')) {
+    return {
+      accepted: false,
+      reason: 'hidden_file',
+      resolvedName,
+      extension,
+      normalizedMime,
+    };
+  }
+
+  // Only reject zero-byte files when the provider explicitly reports 0 (null/-1 means unknown)
+  if (typeof input.size === 'number' && input.size === 0) {
+    return {
+      accepted: false,
+      reason: 'empty_file_0_bytes',
+      resolvedName,
+      extension,
+      normalizedMime,
+    };
+  }
+
+  const mimeMatch = isVideoMimeType(normalizedMime);
+  const extMatch =
+    SUPPORTED_VIDEO_EXTENSIONS.has(nameExt) || SUPPORTED_VIDEO_EXTENSIONS.has(uriExt);
+
+  if (mimeMatch || extMatch) {
+    return {
+      accepted: true,
+      detectedBy: mimeMatch && extMatch ? 'both' : mimeMatch ? 'mime' : 'extension',
+      resolvedName,
+      extension,
+      normalizedMime,
+    };
+  }
+
+  if (normalizedMime && normalizedMime !== 'application/octet-stream') {
+    return {
+      accepted: false,
+      reason: `non_video_mime:${normalizedMime}`,
+      resolvedName,
+      extension,
+      normalizedMime,
+    };
+  }
+
+  if (extension) {
+    return {
+      accepted: false,
+      reason: `unsupported_ext:${extension}`,
+      resolvedName,
+      extension,
+      normalizedMime,
+    };
+  }
+
+  return {
+    accepted: false,
+    reason: 'no_video_mime_or_ext',
+    resolvedName,
+    extension: '',
+    normalizedMime,
+  };
 }
 
 export function formatVideoTitle(fileName: string): string {

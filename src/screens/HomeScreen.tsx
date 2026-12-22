@@ -30,6 +30,7 @@ export function HomeScreen({ navigation }: Props) {
     lastScannedAt,
     shuffled,
     truncated,
+    diagnostics,
     isHydrating,
     isScanning,
     isPickingFolder,
@@ -233,8 +234,23 @@ export function HomeScreen({ navigation }: Props) {
               <Ionicons name="videocam-off-outline" size={24} color={COLORS.textMuted} />
               <Text style={styles.emptyTitle}>No videos found in this folder</Text>
               <Text style={styles.emptyDesc}>
-                Choose a folder containing MP4, MOV, MKV, or other Android-compatible videos.
+                Choose a folder containing MP4, MOV, MKV, WEBM, AVI, or other Android-compatible videos.
               </Text>
+              {diagnostics ? (
+                <Text style={styles.diagText}>
+                  Scanned {diagnostics.documentsDiscovered.toLocaleString()} item
+                  {diagnostics.documentsDiscovered === 1 ? '' : 's'} across{' '}
+                  {diagnostics.directoriesVisited} folder
+                  {diagnostics.directoriesVisited === 1 ? '' : 's'}
+                  {diagnostics.skippedCount > 0 ? ` • ${diagnostics.skippedCount} skipped` : ''}
+                  {diagnostics.hasReadPermission ? ' • Access active' : ' • Reconnect needed'}
+                </Text>
+              ) : null}
+              {diagnostics && diagnostics.sampleRejected.length > 0 ? (
+                <Text style={styles.diagDetail} numberOfLines={2}>
+                  Skipped: {diagnostics.sampleRejected[0]}
+                </Text>
+              ) : null}
             </View>
           ) : null}
 
@@ -508,6 +524,18 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     lineHeight: 19,
     textAlign: 'center',
+  },
+  diagText: {
+    marginTop: 6,
+    color: COLORS.textMuted,
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  diagDetail: {
+    color: COLORS.textMuted,
+    fontSize: 11.5,
+    textAlign: 'center',
+    opacity: 0.85,
   },
   actionsGrid: {
     flexDirection: 'row',
