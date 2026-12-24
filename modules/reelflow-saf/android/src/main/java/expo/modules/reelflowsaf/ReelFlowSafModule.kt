@@ -432,7 +432,7 @@ class ReelFlowSafModule : Module() {
       }
     }
 
-    AsyncFunction("cleanupShareCacheAsync") Coroutine {
+    AsyncFunction("cleanupShareCacheAsync").Coroutine<Unit> {
       withContext(Dispatchers.IO) {
         cleanupStaleShareFiles()
       }
