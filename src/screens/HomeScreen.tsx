@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -14,7 +14,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { WelcomeScreen } from '../components/WelcomeScreen';
 import { ReelFlowLogo } from '../components/ReelFlowLogo';
+import { CollectionFormModal } from '../components/CollectionFormModal';
 import { useVideoFeedContext } from '../context/VideoFeedContext';
+import { useCollectionsContext } from '../context/CollectionsContext';
 import { BRAND, COLORS, GRADIENTS } from '../theme/colors';
 import type { RootStackParamList } from '../types/video';
 import { formatRelativeTime, formatVideoCount } from '../utils/videoUtils';
@@ -41,6 +43,9 @@ export function HomeScreen({ navigation }: Props) {
     toggleShuffle,
     dismissError,
   } = useVideoFeedContext();
+
+  const { collections, createCollection } = useCollectionsContext();
+  const [createCollectionVisible, setCreateCollectionVisible] = useState(false);
 
   const isBusy = isPickingFolder || isScanning;
   const hasPermissionProblem =
@@ -310,9 +315,107 @@ export function HomeScreen({ navigation }: Props) {
             </Pressable>
           </View>
 
+          {/* Collections Section */}
+          <View style={styles.collectionsSection}>
+            <View style={styles.collectionsHeader}>
+              <Text style={styles.collectionsLabel}>COLLECTIONS</Text>
+              <View style={styles.collectionsHeaderActions}>
+                <Pressable
+                  onPress={() => setCreateCollectionVisible(true)}
+                  style={({ pressed }) => [styles.newCollectionBtn, pressed && styles.tilePressed]}
+                >
+                  <Ionicons name="add" size={14} color={COLORS.violetSoft} />
+                  <Text style={styles.newCollectionText}>New</Text>
+                </Pressable>
+                {collections.length > 0 ? (
+                  <Pressable
+                    onPress={() => navigation.navigate('Collections')}
+                    style={({ pressed }) => [pressed && styles.tilePressed]}
+                  >
+                    <Text style={styles.seeAllText}>See All</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+
+            {collections.length === 0 ? (
+              <Pressable
+                onPress={() => setCreateCollectionVisible(true)}
+                style={({ pressed }) => [styles.collectionsEmpty, pressed && styles.tilePressed]}
+              >
+                <View style={styles.collectionsEmptyIcon}>
+                  <Ionicons name="albums-outline" size={19} color={COLORS.violetSoft} />
+                </View>
+                <View style={styles.collectionsEmptyBody}>
+                  <Text style={styles.collectionsEmptyTitle}>Create a collection</Text>
+                  <Text style={styles.collectionsEmptySubtitle}>
+                    Group clips like Funny, Travel, or Watch Later — offline.
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+              </Pressable>
+            ) : (
+              <View style={styles.collectionsList}>
+                {collections.slice(0, 4).map((col) => (
+                  <Pressable
+                    key={col.id}
+                    onPress={() =>
+                      navigation.navigate('CollectionDetail', { collectionId: col.id })
+                    }
+                    style={({ pressed }) => [styles.collectionItem, pressed && styles.tilePressed]}
+                  >
+                    <View style={styles.collectionItemIcon}>
+                      <Ionicons name="albums" size={17} color={COLORS.violetSoft} />
+                    </View>
+                    <View style={styles.collectionItemBody}>
+                      <Text style={styles.collectionItemName} numberOfLines={1}>
+                        {col.name}
+                      </Text>
+                      <Text style={styles.collectionItemCount}>
+                        {formatVideoCount(col.items.length)}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </View>
+
+          {/* Duplicate Detector Entry Card */}
+          <Pressable
+            onPress={() => navigation.navigate('DuplicateDetector')}
+            disabled={!folderUri || videos.length === 0}
+            style={({ pressed }) => [
+              styles.duplicateCard,
+              (!folderUri || videos.length === 0) && styles.btnDisabled,
+              pressed && styles.tilePressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Open Duplicate Detector"
+          >
+            <View style={styles.duplicateIcon}>
+              <Ionicons name="copy-outline" size={19} color={COLORS.violetSoft} />
+            </View>
+            <View style={styles.duplicateBody}>
+              <Text style={styles.duplicateTitle}>Duplicate Detector</Text>
+              <Text style={styles.duplicateSubtitle}>
+                Find exact SHA-256 copies and reclaim storage
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={17} color={COLORS.textMuted} />
+          </Pressable>
+
           <Text style={styles.taglineFooter}>{BRAND.tagline}</Text>
         </ScrollView>
       </SafeAreaView>
+
+      <CollectionFormModal
+        visible={createCollectionVisible}
+        mode="create"
+        onClose={() => setCreateCollectionVisible(false)}
+        onSubmit={(name) => createCollection(name)}
+      />
     </View>
   );
 }
@@ -578,6 +681,149 @@ const styles = StyleSheet.create({
   },
   actionLabelActive: {
     color: COLORS.textPrimary,
+  },
+  collectionsSection: {
+    marginTop: 6,
+    gap: 10,
+  },
+  collectionsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  collectionsLabel: {
+    color: COLORS.textMuted,
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: 1.1,
+  },
+  collectionsHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  newCollectionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: COLORS.violetTint,
+    borderWidth: 1,
+    borderColor: 'rgba(192, 132, 252, 0.26)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  newCollectionText: {
+    color: COLORS.violetSoft,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  seeAllText: {
+    color: COLORS.textSecondary,
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  collectionsEmpty: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 18,
+    padding: 15,
+  },
+  collectionsEmptyIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: COLORS.violetTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  collectionsEmptyBody: {
+    flex: 1,
+    gap: 2,
+  },
+  collectionsEmptyTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 14.5,
+    fontWeight: '600',
+  },
+  collectionsEmptySubtitle: {
+    color: COLORS.textMuted,
+    fontSize: 12,
+  },
+  collectionsList: {
+    gap: 8,
+  },
+  collectionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  collectionItemIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: COLORS.violetTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  collectionItemBody: {
+    flex: 1,
+    gap: 2,
+  },
+  collectionItemName: {
+    color: COLORS.textPrimary,
+    fontSize: 14.5,
+    fontWeight: '600',
+  },
+  collectionItemCount: {
+    color: COLORS.textMuted,
+    fontSize: 12,
+  },
+  duplicateCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    marginTop: 4,
+  },
+  duplicateIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: COLORS.violetTint,
+    borderWidth: 1,
+    borderColor: 'rgba(192, 132, 252, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  duplicateBody: {
+    flex: 1,
+    gap: 2,
+  },
+  duplicateTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  duplicateSubtitle: {
+    color: COLORS.textMuted,
+    fontSize: 12,
   },
   taglineFooter: {
     marginTop: 18,

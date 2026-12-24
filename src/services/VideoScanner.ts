@@ -265,6 +265,10 @@ async function scanWithNativeSaf(
         extension: check.extension,
         mimeType: check.normalizedMime,
         size: entry.size >= 0 ? entry.size : null,
+        sourceFolderUri: nativeResult.folderUri,
+        canDelete:
+          Boolean(nativeResult.hasWritePermission) &&
+          (entry.supportsDelete !== false),
       });
     });
 

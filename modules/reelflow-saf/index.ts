@@ -27,6 +27,8 @@ export interface NativeSafFileEntry {
   mimeType: string | null;
   size: number;
   depth: number;
+  flags?: number;
+  supportsDelete?: boolean;
 }
 
 export interface NativeSafScanResult {
@@ -35,11 +37,75 @@ export interface NativeSafScanResult {
   rootDocId: string;
   isTreeUri: boolean;
   hasReadPermission: boolean;
+  hasWritePermission?: boolean;
   directoriesVisited: number;
   documentsDiscovered: number;
   queryErrors: number;
   truncated: boolean;
   entries: NativeSafFileEntry[];
+}
+
+export type NativeSafDeleteStatus =
+  | 'deleted'
+  | 'cancelled'
+  | 'permission_required'
+  | 'unsupported'
+  | 'not_found'
+  | 'failed';
+
+export interface NativeSafDeleteResult {
+  status: NativeSafDeleteStatus;
+  uri: string;
+  message: string;
+}
+
+export type NativeSafDocumentAccessStatus =
+  | 'available'
+  | 'missing'
+  | 'permission_denied'
+  | 'unknown';
+
+export interface NativeSafDocumentAccessEntry {
+  uri: string;
+  status: NativeSafDocumentAccessStatus;
+  name: string | null;
+  mimeType: string | null;
+  size: number;
+  lastModified?: number;
+  canDelete: boolean;
+  hasReadPermission: boolean;
+  hasWritePermission: boolean;
+}
+
+export type NativeSafHashStatus = 'ok' | 'cancelled' | 'missing' | 'permission_denied' | 'error';
+
+export interface NativeSafHashResult {
+  uri: string;
+  status: NativeSafHashStatus;
+  hash: string | null;
+  bytesRead: number;
+  error: string | null;
+}
+
+export interface NativeSafVideoMetadata {
+  uri: string;
+  width: number;
+  height: number;
+  durationMs: number;
+  thumbnailUri: string | null;
+}
+
+export type NativeSafShareStatus =
+  | 'opened'
+  | 'missing'
+  | 'permission_denied'
+  | 'unsupported'
+  | 'failed';
+
+export interface NativeSafShareResult {
+  status: NativeSafShareStatus;
+  usedTempCopy: boolean;
+  message: string;
 }
 
 interface ReelFlowSafNativeModule {
@@ -50,6 +116,18 @@ interface ReelFlowSafNativeModule {
     maxDepth: number,
     maxEntries: number
   ): Promise<NativeSafScanResult>;
+  deleteDocumentAsync(uri: string): Promise<NativeSafDeleteResult>;
+  checkDocumentsAccessAsync(uris: string[]): Promise<NativeSafDocumentAccessEntry[]>;
+  resetDuplicateScanCancel(): Promise<void>;
+  cancelDuplicateScan(): Promise<void>;
+  hashDocumentSha256Async(uri: string): Promise<NativeSafHashResult>;
+  extractVideoMetadataAsync(uri: string, cacheKey: string): Promise<NativeSafVideoMetadata>;
+  shareVideoAsync(
+    uri: string,
+    mimeType?: string | null,
+    displayName?: string | null
+  ): Promise<NativeSafShareResult>;
+  cleanupShareCacheAsync(): Promise<void>;
 }
 
 const nativeModule =
@@ -82,4 +160,73 @@ export async function nativeScanDirectoryAsync(
 ): Promise<NativeSafScanResult | null> {
   if (!nativeModule) return null;
   return nativeModule.scanDirectoryAsync(uri, maxDepth, maxEntries);
+}
+
+export async function nativeDeleteDocumentAsync(
+  uri: string
+): Promise<NativeSafDeleteResult | null> {
+  if (!nativeModule || typeof nativeModule.deleteDocumentAsync !== 'function') {
+    return null;
+  }
+  return nativeModule.deleteDocumentAsync(uri);
+}
+
+export async function nativeCheckDocumentsAccessAsync(
+  uris: string[]
+): Promise<NativeSafDocumentAccessEntry[] | null> {
+  if (!nativeModule || typeof nativeModule.checkDocumentsAccessAsync !== 'function') {
+    return null;
+  }
+  return nativeModule.checkDocumentsAccessAsync(uris);
+}
+
+export async function nativeResetDuplicateScanCancel(): Promise<void> {
+  if (!nativeModule || typeof nativeModule.resetDuplicateScanCancel !== 'function') {
+    return;
+  }
+  await nativeModule.resetDuplicateScanCancel();
+}
+
+export async function nativeCancelDuplicateScan(): Promise<void> {
+  if (!nativeModule || typeof nativeModule.cancelDuplicateScan !== 'function') {
+    return;
+  }
+  await nativeModule.cancelDuplicateScan();
+}
+
+export async function nativeHashDocumentSha256Async(
+  uri: string
+): Promise<NativeSafHashResult | null> {
+  if (!nativeModule || typeof nativeModule.hashDocumentSha256Async !== 'function') {
+    return null;
+  }
+  return nativeModule.hashDocumentSha256Async(uri);
+}
+
+export async function nativeExtractVideoMetadataAsync(
+  uri: string,
+  cacheKey: string
+): Promise<NativeSafVideoMetadata | null> {
+  if (!nativeModule || typeof nativeModule.extractVideoMetadataAsync !== 'function') {
+    return null;
+  }
+  return nativeModule.extractVideoMetadataAsync(uri, cacheKey);
+}
+
+export async function nativeShareVideoAsync(
+  uri: string,
+  mimeType?: string | null,
+  displayName?: string | null
+): Promise<NativeSafShareResult | null> {
+  if (!nativeModule || typeof nativeModule.shareVideoAsync !== 'function') {
+    return null;
+  }
+  return nativeModule.shareVideoAsync(uri, mimeType ?? null, displayName ?? null);
+}
+
+export async function nativeCleanupShareCacheAsync(): Promise<void> {
+  if (!nativeModule || typeof nativeModule.cleanupShareCacheAsync !== 'function') {
+    return;
+  }
+  await nativeModule.cleanupShareCacheAsync();
 }

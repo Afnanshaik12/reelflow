@@ -23,6 +23,7 @@ import Animated, {
 import { VideoProgressBar } from './VideoProgressBar';
 import { COLORS, GRADIENTS } from '../theme/colors';
 import type { VideoItem } from '../types/video';
+import { isCaptionExpandable, resolveVideoCaption } from '../utils/captionUtils';
 
 interface ReelPlayerProps {
   item: VideoItem;
@@ -39,6 +40,7 @@ interface ReelPlayerProps {
   bottomInset: number;
   leftInset?: number;
   rightInset?: number;
+  onPressCaption?: (caption: string, fileName: string) => void;
 }
 
 interface ActiveVideoSurfaceProps {
@@ -307,8 +309,18 @@ function ReelPlayerComponent({
   bottomInset,
   leftInset = 0,
   rightInset = 0,
+  onPressCaption,
 }: ReelPlayerProps) {
   const shouldMountPlayer = isActive || shouldPreload;
+  const caption = resolveVideoCaption(item.displayName);
+  const [captionTruncated, setCaptionTruncated] = useState(false);
+
+  useEffect(() => {
+    setCaptionTruncated(false);
+  }, [item.id, caption]);
+
+  const canExpandCaption =
+    Boolean(onPressCaption) && isCaptionExpandable(caption, captionTruncated);
 
   return (
     <View style={[styles.container, { width, height }]}>
@@ -323,10 +335,10 @@ function ReelPlayerComponent({
         />
       ) : null}
 
-      {/* Ultra-minimal bottom-left counter + subtle title */}
+      {/* Ultra-minimal bottom-left caption (expandable when truncated) + counter */}
       {isActive ? (
         <View
-          pointerEvents="none"
+          pointerEvents="box-none"
           style={[
             styles.metaOverlay,
             {
@@ -336,9 +348,50 @@ function ReelPlayerComponent({
             },
           ]}
         >
-          <Text style={styles.metaTitle} numberOfLines={1}>
-            {item.displayName}
-          </Text>
+          {caption ? (
+            canExpandCaption ? (
+              <Pressable
+                onPress={() => onPressCaption?.(caption, item.name)}
+                style={({ pressed }) => [
+                  styles.captionTapArea,
+                  pressed && styles.captionPressed,
+                ]}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Expand full caption"
+              >
+                <Text
+                  style={styles.metaTitle}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  onTextLayout={(e) => {
+                    if (e.nativeEvent.lines.length > 1) {
+                      setCaptionTruncated(true);
+                    }
+                  }}
+                >
+                  {caption}
+                </Text>
+                <Text style={styles.moreLabel}>more</Text>
+              </Pressable>
+            ) : (
+              <Text
+                style={styles.metaTitle}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                onTextLayout={(e) => {
+                  if (e.nativeEvent.lines.length > 1) {
+                    setCaptionTruncated(true);
+                  }
+                }}
+              >
+                {caption}
+              </Text>
+            )
+          ) : (
+            <View style={styles.emptyCaptionSpacer} />
+          )}
+
           <Text style={styles.metaCounter}>
             {index + 1} / {totalCount}
           </Text>
@@ -362,7 +415,8 @@ export const ReelPlayer = React.memo(
     prev.muted === next.muted &&
     prev.bottomInset === next.bottomInset &&
     prev.leftInset === next.leftInset &&
-    prev.rightInset === next.rightInset
+    prev.rightInset === next.rightInset &&
+    prev.onPressCaption === next.onPressCaption
 );
 
 const styles = StyleSheet.create({
@@ -429,6 +483,27 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
     zIndex: 15,
+  },
+  captionTapArea: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  captionPressed: {
+    opacity: 0.72,
+  },
+  moreLabel: {
+    color: COLORS.violetSoft,
+    fontSize: 12.5,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+    textShadowColor: 'rgba(0, 0, 0, 0.75)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
+  emptyCaptionSpacer: {
+    flex: 1,
   },
   metaTitle: {
     flex: 1,

@@ -13,6 +13,82 @@ export interface VideoItem {
   mimeType?: string | null;
   /** File size in bytes when reported by Android ContentProvider */
   size?: number | null;
+  /** Parent SAF folder URI when discovered via a tree scan */
+  sourceFolderUri?: string | null;
+  /** Whether the provider reports FLAG_SUPPORTS_DELETE and tree has write permission */
+  canDelete?: boolean;
+}
+
+export interface CollectionVideoRef {
+  /** Stable ID matching VideoItem.id (content:// URI) */
+  id: string;
+  /** Original Android SAF content:// URI or local file:// URI */
+  uri: string;
+  /** Snapshot display name so unavailable references remain identifiable */
+  name: string;
+  /** Cleaned display title without extension */
+  displayName: string;
+  /** Lowercase extension including dot */
+  extension: string;
+  /** MIME type snapshot */
+  mimeType?: string | null;
+  /** File size snapshot in bytes */
+  size?: number | null;
+  /** Parent SAF folder tree URI when known */
+  sourceFolderUri?: string | null;
+  /** Timestamp when the video reference was added to the collection */
+  addedAt: number;
+}
+
+export interface VideoCollection {
+  /** Stable unique identifier (unchanged across renames) */
+  id: string;
+  /** User-defined collection name */
+  name: string;
+  /** Creation timestamp (ms) */
+  createdAt: number;
+  /** Last modified timestamp (ms) */
+  updatedAt: number;
+  /** URI references to videos (files are never moved or copied) */
+  items: CollectionVideoRef[];
+}
+
+export type VideoAccessStatus =
+  | 'available'
+  | 'missing'
+  | 'permission_denied'
+  | 'unknown';
+
+export interface VideoAccessCheckResult {
+  uri: string;
+  status: VideoAccessStatus;
+  name?: string | null;
+  mimeType?: string | null;
+  size?: number | null;
+  canDelete?: boolean;
+  hasReadPermission?: boolean;
+  hasWritePermission?: boolean;
+}
+
+export interface ResolvedCollectionVideo {
+  ref: CollectionVideoRef;
+  video: VideoItem;
+  status: VideoAccessStatus;
+  canDelete: boolean;
+}
+
+export type DeleteVideoStatus =
+  | 'deleted'
+  | 'cancelled'
+  | 'permission_required'
+  | 'unsupported'
+  | 'not_found'
+  | 'failed';
+
+export interface DeleteVideoResult {
+  status: DeleteVideoStatus;
+  uri: string;
+  message: string;
 }
 
 export interface FolderPreferences {
@@ -74,6 +150,11 @@ export class FolderAccessError extends Error {
 
 export type RootStackParamList = {
   Home: undefined;
-  Reels: { initialIndex?: number } | undefined;
+  Reels:
+    | { initialIndex?: number; collectionId?: string; previewVideo?: VideoItem }
+    | undefined;
+  Collections: undefined;
+  CollectionDetail: { collectionId: string };
+  DuplicateDetector: undefined;
   Settings: undefined;
 };

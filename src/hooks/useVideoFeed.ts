@@ -30,6 +30,7 @@ export interface VideoFeedState {
   toggleShuffle: () => void;
   toggleMute: () => void;
   setActiveIndex: (index: number) => void;
+  removeVideoById: (videoId: string) => void;
   clearFolder: () => Promise<void>;
   dismissError: () => void;
 }
@@ -295,6 +296,45 @@ export function useVideoFeed(): VideoFeedState {
     }, 350);
   }, []);
 
+  const removeVideoById = useCallback((videoId: string) => {
+    const nextOrdered = orderedVideosRef.current.filter(
+      (item) => item.id !== videoId && item.uri !== videoId
+    );
+    const nextShuffled = shuffledOrderRef.current.filter(
+      (item) => item.id !== videoId && item.uri !== videoId
+    );
+
+    if (
+      nextOrdered.length === orderedVideosRef.current.length &&
+      nextShuffled.length === shuffledOrderRef.current.length
+    ) {
+      return;
+    }
+
+    orderedVideosRef.current = nextOrdered;
+    shuffledOrderRef.current = nextShuffled;
+    setOrderedVideos(nextOrdered);
+    setShuffledOrder(nextShuffled);
+
+    const activeList = shuffledRef.current ? nextShuffled : nextOrdered;
+    const clampedIndex =
+      activeList.length === 0
+        ? 0
+        : Math.max(0, Math.min(activeIndexRef.current, activeList.length - 1));
+    activeIndexRef.current = clampedIndex;
+    setActiveIndexState(clampedIndex);
+    void StorageService.saveLastIndex(clampedIndex);
+
+    if (folderUri) {
+      void StorageService.saveFolderMetadata(
+        folderUri,
+        folderName ?? 'Selected Folder',
+        nextOrdered.length,
+        lastScannedAt ?? Date.now()
+      );
+    }
+  }, [folderUri, folderName, lastScannedAt]);
+
   const clearFolder = useCallback(async () => {
     scanGenerationRef.current += 1;
     setOrderedVideos([]);
@@ -337,6 +377,7 @@ export function useVideoFeed(): VideoFeedState {
     toggleShuffle,
     toggleMute,
     setActiveIndex,
+    removeVideoById,
     clearFolder,
     dismissError,
   };
