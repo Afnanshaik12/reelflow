@@ -6,6 +6,12 @@
   <p>A private, offline Android vertical video player for watching locally downloaded Reels with a seamless swipe-up experience.</p>
 
   <p>
+    <a href="https://github.com/Afnanshaik12/reelflow/releases/latest">
+      <img alt="Download APK" src="https://img.shields.io/badge/Download-Android%20APK%20v1.0.0-7C3AED?style=for-the-badge&logo=android&logoColor=white" />
+    </a>
+  </p>
+
+  <p>
     <img alt="Platform Android" src="https://img.shields.io/badge/Platform-Android-8B5CF6?style=flat-square&logo=android&logoColor=white" />
     <img alt="Expo SDK 58" src="https://img.shields.io/badge/Expo-SDK%2058-080808?style=flat-square&logo=expo&logoColor=white" />
     <img alt="React Native" src="https://img.shields.io/badge/React%20Native-0.88-6D28D9?style=flat-square&logo=react&logoColor=white" />
@@ -30,8 +36,9 @@ ReelFlow solves that cleanly: pick the local folder where your downloaded videos
 
 ## Features
 
-- **Native Android Folder Selection (SAF)** — Uses Android’s Storage Access Framework (`Intent.ACTION_OPEN_DOCUMENT_TREE`) to let you choose a local device folder directly. No broad storage permissions requested, and no forced cloud storage.
-- **Persistent Folder Permissions** — Calls Android’s `takePersistableUriPermission()` automatically via `expo-file-system` so your selected folder stays accessible across app restarts and device reboots. Graceful recovery if access is revoked or a folder is moved.
+- **Native Android Folder Selection (SAF)** — Uses a custom native Expo module (`modules/reelflow-saf`) built directly on Android’s `Intent.ACTION_OPEN_DOCUMENT_TREE` and `DocumentsContract` APIs to access local device folders and nested subfolders accurately. No broad storage permissions requested, and no forced cloud storage.
+- **Persistent Read-Only Permissions & Diagnostics** — Explicitly acquires persistable `FLAG_GRANT_READ_URI_PERMISSION` access via `takePersistableUriPermission()`, verifies status against `persistedUriPermissions`, and gracefully recovers if access is revoked or a folder is moved. Empty folders show concise scan diagnostics (items scanned, folders checked, permission state, and skipped-file summary).
+- **MIME + Extension Video Discovery** — Detects videos using both Android `COLUMN_MIME_TYPE` (`video/*`, `application/mp4`, etc.) and filename/URI extensions, so extensionless or opaque `content://` URIs (e.g., `msf:` Downloads URIs) are discovered reliably.
 - **Full-Screen Vertical Reels Feed** — Edge-to-edge portrait playback with `contentFit="cover"`, smooth vertical paging/snapping, auto-play on focus, automatic pause on switch or backgrounding, and seamless looping.
 - **Minimal, Distraction-Free Controls** — Tap anywhere to pause or resume with a subtle animated indicator, razor-thin bottom progress bar, tiny corner mute/back/settings buttons, and zero likes, comments, feeds, or social clutter.
 - **Performance-Engineered for Large Collections** — Strictly caps live native ExoPlayer decoders to **at most 2** (`activeIndex` playing + `activeIndex + 1` preloading paused). Uses Android `TextureView` with `useExoShutter={false}` for smooth transitions without black shutter flashes, and bounded BFS scanning with natural sorting for large folders.
@@ -41,7 +48,7 @@ ReelFlow solves that cleanly: pick the local folder where your downloaded videos
 
 ### Supported Video Formats
 
-`.mp4`, `.mov`, `.mkv`, `.webm`, `.m4v`, `.3gp`, `.3gpp`, `.avi`, `.ts`, `.mts` (playback depends on the Android device’s built-in hardware/software codecs; unsupported files display a graceful fallback card instead of crashing).
+`.mp4`, `.mov`, `.mkv`, `.webm`, `.m4v`, `.3gp`, `.3gpp`, `.avi`, `.ts`, `.mts`, `.m2ts`, `.wmv`, `.flv`, `.mpeg`, `.mpg`, `.ogv` (plus any file reporting a `video/*` MIME type; playback depends on the Android device’s built-in hardware/software codecs, and unsupported files display a graceful fallback card instead of crashing).
 
 ---
 
@@ -52,7 +59,7 @@ ReelFlow solves that cleanly: pick the local folder where your downloaded videos
 | Framework | React Native `0.88.2` · Expo SDK `58` |
 | Language | TypeScript `6.0` (strict mode) |
 | Video Playback | `expo-video` (Media3 / ExoPlayer on Android) |
-| File & Folder Access | `expo-file-system` (`Directory.pickDirectoryAsync` → Android SAF) |
+| File & Folder Access | Native `modules/reelflow-saf` (`DocumentsContract` SAF) + `expo-file-system` fallback |
 | Animations | `react-native-reanimated` `4` · `react-native-worklets` |
 | Gestures & Lists | `react-native-gesture-handler` · Virtualized `FlatList` |
 | Navigation | `@react-navigation/native` · `@react-navigation/native-stack` |
@@ -70,6 +77,8 @@ reelflow/
 ├── App.tsx                         # App entry, navigation stack, SplashIntro coordination
 ├── app.json                        # Expo config, Android package ID, permissions & plugins
 ├── eas.json                        # EAS Build profiles (development, preview APK, production AAB)
+├── modules/
+│   └── reelflow-saf/               # Native Android SAF module (DocumentsContract BFS & read-only persistable permissions)
 ├── assets/
 │   ├── icon.png                    # App icon (1024×1024, geometric Play + flow ribbon)
 │   ├── android-icon-foreground.png # Adaptive icon foreground
@@ -107,7 +116,7 @@ reelflow/
 
 ## Installation (Android APK)
 
-1. Download the latest **ReelFlow** release `.apk` from GitHub Releases or your EAS Build artifacts link.
+1. Download **`ReelFlow-v1.0.0.apk`** from [GitHub Releases (Latest)](https://github.com/Afnanshaik12/reelflow/releases/latest).
 2. On your Android device, open the `.apk` file and allow installation from your browser/file manager if prompted.
 3. Launch **ReelFlow**, tap **Select Video Folder**, and choose the folder containing your downloaded Reels.
 4. Swipe **up** for the next video, swipe **down** for the previous video, and **tap** to pause or resume.
