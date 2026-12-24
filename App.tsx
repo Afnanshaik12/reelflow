@@ -72,7 +72,7 @@ export default function App() {
                   component={ReelsScreen}
                   options={{
                     animation: 'fade',
-                    contentStyle: { backgroundColor: COLORS.bgPure },
+                    contentStyle: { backgroundColor: COLORS.bg },
                   }}
                 />
                 <Stack.Screen

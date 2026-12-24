@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "com.saveflow.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "backgroundColor": "#080808",
       "adaptiveIcon": {
         "backgroundColor": "#080808",

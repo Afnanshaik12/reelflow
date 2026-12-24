@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
   type LayoutChangeEvent,
@@ -49,6 +49,10 @@ export function ReelsScreen({ navigation, route }: Props) {
   });
 
   const flatListRef = useRef<FlatList<VideoItem>>(null);
+  const activeIndexRef = useRef(activeIndex);
+  activeIndexRef.current = activeIndex;
+  const prevViewportHeightRef = useRef(viewport.height);
+
   const initialIndexRef = useRef(
     Math.max(
       0,
@@ -58,6 +62,22 @@ export function ReelsScreen({ navigation, route }: Props) {
       )
     )
   );
+
+  // Re-align the active reel offset after device rotation or window resize
+  useEffect(() => {
+    if (Math.abs(prevViewportHeightRef.current - viewport.height) >= 1) {
+      prevViewportHeightRef.current = viewport.height;
+      if (videos.length > 0 && viewport.height > 0) {
+        const targetOffset =
+          Math.max(0, Math.min(videos.length - 1, activeIndexRef.current)) *
+          viewport.height;
+        flatListRef.current?.scrollToOffset({
+          offset: targetOffset,
+          animated: false,
+        });
+      }
+    }
+  }, [viewport.height, videos.length]);
 
   const handleLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -121,9 +141,21 @@ export function ReelsScreen({ navigation, route }: Props) {
         isScreenFocused={isFocused}
         muted={muted}
         bottomInset={insets.bottom}
+        leftInset={insets.left}
+        rightInset={insets.right}
       />
     ),
-    [videos.length, viewport.width, viewport.height, activeIndex, isFocused, muted, insets.bottom]
+    [
+      videos.length,
+      viewport.width,
+      viewport.height,
+      activeIndex,
+      isFocused,
+      muted,
+      insets.bottom,
+      insets.left,
+      insets.right,
+    ]
   );
 
   const handlePickAgain = useCallback(async () => {
@@ -189,7 +221,7 @@ export function ReelsScreen({ navigation, route }: Props) {
         updateCellsBatchingPeriod={30}
         onMomentumScrollEnd={handleMomentumScrollEnd}
         viewabilityConfigCallbackPairs={viewabilityConfigCallbackPairs.current}
-        extraData={`${activeIndex}_${isFocused}_${muted}_${viewport.height}`}
+        extraData={`${activeIndex}_${isFocused}_${muted}_${viewport.width}_${viewport.height}`}
         onScrollToIndexFailed={({ index }) => {
           setTimeout(() => {
             flatListRef.current?.scrollToOffset({
@@ -203,7 +235,14 @@ export function ReelsScreen({ navigation, route }: Props) {
       {/* Ultra-minimal floating controls — no heavy navigation bar */}
       <View
         pointerEvents="box-none"
-        style={[styles.topOverlay, { top: Math.max(14, insets.top + 8) }]}
+        style={[
+          styles.topOverlay,
+          {
+            top: Math.max(14, insets.top + 8),
+            left: Math.max(14, insets.left + 8),
+            right: Math.max(14, insets.right + 8),
+          },
+        ]}
       >
         <Pressable
           onPress={() => navigation.goBack()}
@@ -245,7 +284,7 @@ export function ReelsScreen({ navigation, route }: Props) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: COLORS.bgPure,
+    backgroundColor: COLORS.bg,
   },
   topOverlay: {
     position: 'absolute',

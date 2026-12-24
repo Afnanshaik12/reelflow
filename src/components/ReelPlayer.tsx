@@ -37,6 +37,8 @@ interface ReelPlayerProps {
   isScreenFocused: boolean;
   muted: boolean;
   bottomInset: number;
+  leftInset?: number;
+  rightInset?: number;
 }
 
 interface ActiveVideoSurfaceProps {
@@ -228,11 +230,11 @@ function ActiveVideoSurface({
   }
 
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <View style={styles.videoStage}>
       <VideoView
         player={player}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
+        style={styles.videoView}
+        contentFit="contain"
         nativeControls={false}
         surfaceType="textureView"
         useExoShutter={false}
@@ -303,6 +305,8 @@ function ReelPlayerComponent({
   isScreenFocused,
   muted,
   bottomInset,
+  leftInset = 0,
+  rightInset = 0,
 }: ReelPlayerProps) {
   const shouldMountPlayer = isActive || shouldPreload;
 
@@ -323,7 +327,14 @@ function ReelPlayerComponent({
       {isActive ? (
         <View
           pointerEvents="none"
-          style={[styles.metaOverlay, { bottom: Math.max(18, bottomInset + 16) }]}
+          style={[
+            styles.metaOverlay,
+            {
+              bottom: Math.max(18, bottomInset + 16),
+              left: Math.max(16, leftInset + 12),
+              right: Math.max(16, rightInset + 12),
+            },
+          ]}
         >
           <Text style={styles.metaTitle} numberOfLines={1}>
             {item.displayName}
@@ -349,13 +360,29 @@ export const ReelPlayer = React.memo(
     prev.shouldPreload === next.shouldPreload &&
     prev.isScreenFocused === next.isScreenFocused &&
     prev.muted === next.muted &&
-    prev.bottomInset === next.bottomInset
+    prev.bottomInset === next.bottomInset &&
+    prev.leftInset === next.leftInset &&
+    prev.rightInset === next.rightInset
 );
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: COLORS.bgPure,
+    backgroundColor: COLORS.bg,
     overflow: 'hidden',
+  },
+  videoStage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  videoView: {
+    width: '100%',
+    height: '100%',
   },
   centerOverlay: {
     position: 'absolute',
